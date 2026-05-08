@@ -81,6 +81,33 @@ struct PriceLevel
   FlatList<32, Order> orders;
 };
 
+struct PriceLevels 
+{
+  static constexpr int32_t MAX_LEVELS = 201;
+  static constexpr int32_t CENTER_INDEX = 101;
+
+  PriceLevels(int32_t center_price)
+    : _center_price(center_price)
+  {
+  }
+
+  int32_t to_index(int32_t price) const { return price - _center_price + CENTER_INDEX; }
+  int32_t to_price(int32_t index) const { return index + _center_price - CENTER_INDEX; }
+  int32_t min_price() const { return _center_price - CENTER_INDEX; }
+  int32_t max_price() const { return _center_price + (MAX_LEVELS - CENTER_INDEX - 1); }
+
+  PriceLevel& operator[](int32_t price)
+  {
+    assert(price >= min_price() && price <= max_price());
+    return _levels[to_index(price)];
+  }
+
+  int32_t _center_price;
+
+  PriceLevel _levels[MAX_LEVELS];
+
+};
+
 struct OrderBook
 {
   static constexpr int32_t MAX_ORDERS = 100;
@@ -90,25 +117,17 @@ struct OrderBook
   static constexpr int32_t SELL_ANY_PRICE = 0;
   static constexpr int32_t BUY_ANY_PRICE = std::numeric_limits<int32_t>::max();
 
-  PriceLevel _buy_levels[MAX_LEVELS];
-  PriceLevel _sell_levels[MAX_LEVELS];
+  PriceLevels _buy_levels;
+  PriceLevels _sell_levels;
 
   int32_t center_price;
   int32_t best_buy{-1};
   int32_t best_sell{-1};
 
-  int32_t to_index(int32_t price) const { return price - center_price + CENTER_INDEX; }
-  int32_t to_price(int32_t index) const { return index + center_price - CENTER_INDEX; }
-  int32_t min_price() const { return center_price - CENTER_INDEX; }
-  int32_t max_price() const { return center_price + (MAX_LEVELS - CENTER_INDEX - 1); }
 
   OrderBook(int32_t center_price)
-    : center_price(center_price)
+    : center_price(center_price), _buy_levels(center_price), _sell_levels(center_price)
   {
-    for(int32_t i = 0; i < MAX_LEVELS; ++i) {
-      _buy_levels[i].price = to_price(i);
-      _sell_levels[i].price = to_price(i);
-    }
   }
 
   void emit_event(const Event& event)
@@ -118,12 +137,12 @@ struct OrderBook
 
   void update_best_sell_after_trade(int32_t price)
   {
-    if(! _buy_levels[to_index(price)].orders.empty() || best_buy != price) {
+    if(! _buy_levels[price].orders.empty() || best_buy != price) {
       return;
     }
 
-    for(int32_t p = price - 1; p >= min_price(); --p) {
-      if(! _buy_levels[to_index(p)].orders.empty()) {
+    for(int32_t p = price - 1; p >= _buy_levels.min_price(); --p) {
+      if(! _buy_levels[p].orders.empty()) {
         return (void) (best_buy = p);
       }
     }
@@ -133,12 +152,12 @@ struct OrderBook
 
   void update_best_buy_after_trade(int32_t price)
   {
-    if(! _sell_levels[to_index(price)].orders.empty() || best_sell != price) {
+    if(! _sell_levels[price].orders.empty() || best_sell != price) {
       return;
     }
 
-    for(int32_t p = price + 1; p <= max_price(); ++p) {
-      if(! _sell_levels[to_index(p)].orders.empty()) {
+    for(int32_t p = price + 1; p <= _sell_levels.max_price(); ++p) {
+      if(! _sell_levels[p].orders.empty()) {
         return (void) (best_sell = p);
       }
     }
@@ -174,7 +193,7 @@ struct OrderBook
     }
 
     for(int32_t p = best_buy; qty > 0 && p >= price; --p) {
-      qty = trade_at_price_level(orderId, qty, _buy_levels[to_index(p)]);
+      qty = trade_at_price_level(orderId, qty, _buy_levels[p]);
       update_best_sell_after_trade(p);
     }
 
@@ -187,8 +206,8 @@ struct OrderBook
       return qty;
     }
 
-    for(int32_t p = best_sell; qty > 0 && p <= price && p <= max_price(); ++p) {
-      qty = trade_at_price_level(orderId, qty, _sell_levels[to_index(p)]);
+    for(int32_t p = best_sell; qty > 0 && p <= price && p <= _sell_levels.max_price(); ++p) {
+      qty = trade_at_price_level(orderId, qty, _sell_levels[p]);
       update_best_buy_after_trade(p);
     }
 
@@ -203,7 +222,7 @@ struct OrderBook
 
   void insert_sell_order(int32_t orderId, int32_t price, int32_t qty)
   {
-    insert_order(orderId, qty, _sell_levels[to_index(price)]);
+    insert_order(orderId, qty, _sell_levels[price]);
 
     if(best_sell == -1 || price < best_sell) {
       best_sell = price;
@@ -214,7 +233,7 @@ struct OrderBook
 
   void insert_buy_order(int32_t orderId, int32_t price, int32_t qty)
   {
-    insert_order(orderId, qty, _buy_levels[to_index(price)]);
+    insert_order(orderId, qty, _buy_levels[price]);
 
     if(best_buy == -1 || price > best_buy) {
       best_buy = price;
@@ -273,8 +292,8 @@ struct OrderBook
   void cancel_order(int32_t sellSide, int32_t id, int32_t slot, int32_t price)
   {
     PriceLevel& level = (sellSide == 1)
-                      ? _sell_levels[to_index(price)]
-                      : _buy_levels[to_index(price)];
+                      ? _sell_levels[price]
+                      : _buy_levels[price];
 
     assert(level.orders.at(slot).id == id);
     level.orders.remove(slot);
@@ -284,8 +303,8 @@ struct OrderBook
   void update_order(int32_t sellSide, int32_t id, int32_t slot, int32_t price, int32_t newQty)
   {
     PriceLevel& level = (sellSide == 1)
-                      ? _sell_levels[to_index(price)]
-                      : _buy_levels[to_index(price)];
+                      ? _sell_levels[price]
+                      : _buy_levels[price];
 
     assert(level.orders.at(slot).id == id);
     level.orders.at(slot).qty = newQty;
