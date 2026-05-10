@@ -65,7 +65,11 @@ template<std::size_t QueueSize, typename IdlePolicy = YieldIdlePolicy>
 class TaskExecutor
 {
 public:
-  TaskExecutor() = default;
+  explicit TaskExecutor(std::size_t cpuAffinity = NoAffinity)
+    : _worker(cpuAffinity)
+  {
+  }
+
   TaskExecutor(TaskExecutor&&) = delete;
   TaskExecutor(const TaskExecutor&) = delete;
 
