@@ -5,12 +5,30 @@
 #include <iostream>
 #include <limits>
 
-enum EventType : int32_t {
+namespace bl /* branchless */ {
+
+template<std::signed_integral T>
+inline T max0(T x) noexcept {
+    return x & ~(x >> (sizeof(T)*8 - 1));
+}
+
+}
+
+enum EventType : int32_t
+{
   ETrade = 1,
-  EOrderAccepted = 2,
-  EOrderRejected = 3,
-  EOrderUpdated = 4,
-  EOrderCancelled = 5,
+
+  ECreateAccepted,
+  ECreateRejected,
+  
+  EUpdateAccepted,
+  EUpdateRejected,
+
+  ECancelAccepted,
+  ECancelRejected,
+
+  EOrderExpired,
+
 };
 
 struct Order
@@ -32,101 +50,168 @@ Event Trade(int32_t price, int32_t qty, int32_t maker, int32_t taker)
   return {.m1 = price, .m2 = qty, .m3 = maker, .m4 = taker};
 }
 
-Event OrderAccepted(int32_t id, int32_t slot)
+Event CreateAccepted(int32_t id, int32_t slot)
 {
-  return {.m1 = EventType::EOrderAccepted, .m2 = id, .m3 = slot};
+  return {.m1 = EventType::ECreateAccepted, .m2 = id, .m3 = slot};
 }
 
-Event OrderRejected(int32_t id)
+Event CreateRejected(int32_t id)
 {
-  return {.m1 = EventType::EOrderRejected, .m2 = id};
+  return {.m1 = EventType::ECreateRejected, .m2 = id};
 }
 
-Event OrderCancelled(int32_t id)
+Event CancelAccepted(int32_t id)
 {
-  return {.m1 = EventType::EOrderCancelled, .m2 = id};
+  return {.m1 = EventType::ECancelAccepted, .m2 = id};
 }
 
-Event OrderUpdated(int32_t id)
+Event CancelRejected(int32_t id)
 {
-  return {.m1 = EventType::EOrderUpdated, .m2 = id};
+  return {.m1 = EventType::ECancelRejected, .m2 = id};
+}
+
+Event OrderExpired(int32_t id)
+{
+  return {.m1 = EventType::EOrderExpired, .m2 = id};
 }
 
 std::ostream& operator<<(std::ostream& os, const Event& event)
 {
   if (event.m4 != -1) {
-      return os << "Trade: price=" << event.m1
-                << ", qty=" << event.m2
-                << ", maker=" << event.m3
-                << ", taker=" << event.m4;
+    os << "Trade: price=" << event.m1 << ", qty=" << event.m2 << ", maker=" << event.m3 << ", taker=" << event.m4;
+  } else if (event.m1 == EventType::ECreateAccepted) {
+    os << "CreateAccepted: id=" << event.m2 << ", slot=" << event.m3;
+  } else if (event.m1 == EventType::ECreateRejected) {
+    os << "CreateRejected: id=" << event.m2;
+  } else if (event.m1 == EventType::ECancelAccepted) {
+    os << "CancelAccepted: id=" << event.m2;
+  } else if (event.m1 == EventType::ECancelRejected) {
+    os << "CancelRejected: id=" << event.m2;
+  } else if (event.m1 == EventType::EOrderExpired) {
+    os << "OrderExpired: id=" << event.m2;
+  } else {
+    os << "UnknownEvent: m1=" << event.m1 << ", m2=" << event.m2 << ", m3=" << event.m3 << ", m4=" << event.m4;
   }
-
-  switch(event.m1) {
-    case EventType::EOrderAccepted:
-      return os << "OrderAccepted: id=" << event.m2 << ", slot=" << event.m3;
-    case EventType::EOrderRejected:
-      return os << "OrderRejected: id=" << event.m2;
-    case EventType::EOrderCancelled:
-      return os << "OrderCancelled: id=" << event.m2;
-    case EventType::EOrderUpdated:
-      return os << "OrderUpdated: id=" << event.m2;
-    default:
-      return os << "UnknownEvent";
-  }
+  return os;
 }
 
 struct PriceLevel
 {
-  int32_t price;
   FlatList<32, Order> orders;
 };
 
-struct PriceLevels 
-{
-  static constexpr int32_t MAX_LEVELS = 201;
-  static constexpr int32_t CENTER_INDEX = 101;
 
-  PriceLevels(int32_t center_price)
+template<typename Type, int32_t Size>
+struct _Array
+{
+  static_assert((Size & (Size - 1)) == 0);
+
+public:
+  Type& operator[](int32_t index)
+  {
+    index = index & (Size - 1);
+    return _data[index];
+  }
+
+  const Type& operator[](int32_t index) const
+  {
+    index = index & (Size - 1);
+    return _data[index];
+  }
+
+  Type& _index(int32_t index)
+  {
+    return _data[index];
+  }
+
+  const Type& _index(int32_t index) const
+  {
+    return _data[index];
+  }
+
+private:
+  std::array<Type, Size> _data;
+};
+
+
+template<int32_t Levels>
+struct PriceLevels
+{
+  static_assert((Levels & (Levels - 1)) == 0);
+
+  static constexpr int32_t WINDOW_SIZE = Levels + 1 + Levels;
+
+  PriceLevels(int32_t center_price = 0, int32_t center_index = 0)
     : _center_price(center_price)
+    , _center_index(center_index)
   {
   }
 
-  int32_t to_index(int32_t price) const { return price - _center_price + CENTER_INDEX; }
-  int32_t to_price(int32_t index) const { return index + _center_price - CENTER_INDEX; }
-  int32_t min_price() const { return _center_price - CENTER_INDEX; }
-  int32_t max_price() const { return _center_price + (MAX_LEVELS - CENTER_INDEX - 1); }
+  int32_t levels() const {
+    return Levels;
+  }
 
-  PriceLevel& operator[](int32_t price)
+  int32_t min_price() const
+  {
+    return bl::max0(_center_price - Levels);
+  }
+
+  int32_t max_price() const
+  {
+    return _center_price + Levels;
+  }
+
+  PriceLevel& index(int32_t index)
+  {
+    index += _center_index;
+    return _levels[index];
+  }
+
+  const PriceLevel& index(int32_t index) const
+  {
+    return _levels[_center_index + index];
+  }
+
+  PriceLevel& price(int32_t price)
   {
     assert(price >= min_price() && price <= max_price());
-    return _levels[to_index(price)];
+    return _levels._index(_center_index + (price - _center_price));
   }
 
+  const PriceLevel& price(int32_t price) const
+  {
+    assert(price >= min_price() && price <= max_price());
+    return _levels._index(_center_index + (price - _center_price));
+  }
+
+  int32_t price_to_index(int32_t price) const
+  {
+    assert(price >= min_price() && price <= max_price());
+    return _center_index + (price - _center_price);
+  }
+
+private:
   int32_t _center_price;
+  int32_t _center_index;
 
-  PriceLevel _levels[MAX_LEVELS];
-
+  _Array<PriceLevel, Levels> _levels;
 };
 
 struct OrderBook
 {
   static constexpr int32_t MAX_ORDERS = 100;
-  static constexpr int32_t MAX_LEVELS = 201;
-  static constexpr int32_t CENTER_INDEX = 101;
 
-  static constexpr int32_t SELL_ANY_PRICE = 0;
-  static constexpr int32_t BUY_ANY_PRICE = std::numeric_limits<int32_t>::max();
+  int32_t _sell_top_price;
+  int32_t _buy_top_price;
 
-  PriceLevels _buy_levels;
-  PriceLevels _sell_levels;
-
-  int32_t center_price;
-  int32_t best_buy{-1};
-  int32_t best_sell{-1};
-
+  PriceLevels<4> _sell_levels;
+  PriceLevels<4> _buy_levels;
 
   OrderBook(int32_t center_price)
-    : center_price(center_price), _buy_levels(center_price), _sell_levels(center_price)
+    : _sell_top_price{-1}
+    , _buy_top_price{-1}
+    , _buy_levels(center_price)
+    , _sell_levels(center_price)
   {
   }
 
@@ -135,51 +220,85 @@ struct OrderBook
     std::cout << event << std::endl;
   }
 
-  void update_best_sell_after_trade(int32_t price)
-  {
-    if(! _buy_levels[price].orders.empty() || best_buy != price) {
-      return;
+  void insert_sell_order(int32_t orderId, int32_t price, int32_t qty) {
+    if (price <= _sell_levels.min_price()) {
+      return emit_event(CreateRejected(orderId));
     }
 
-    for(int32_t p = price - 1; p >= _buy_levels.min_price(); --p) {
-      if(! _buy_levels[p].orders.empty()) {
-        return (void) (best_buy = p);
+    if (price >= _sell_levels.max_price()) {
+      return emit_event(CreateRejected(orderId));
+    }
+
+    PriceLevel& level = _sell_levels.price(price);
+    int32_t slot = level.orders.push_back({orderId, qty});
+
+    if(slot != -1) {
+      emit_event(CreateAccepted(orderId, slot));
+      
+      if (_sell_top_price == -1 || price < _sell_top_price) {
+        _sell_top_price = price;
       }
+    } else {
+      emit_event(CreateRejected(orderId));
     }
-
-    best_buy = -1;
   }
 
-  void update_best_buy_after_trade(int32_t price)
-  {
-    if(! _sell_levels[price].orders.empty() || best_sell != price) {
-      return;
+  void insert_buy_order(int32_t orderId, int32_t price, int32_t qty) {
+    int32_t min_price = _buy_levels.min_price();
+
+    if (price <= min_price) {
+      return emit_event(CreateRejected(orderId));
     }
 
-    for(int32_t p = price + 1; p <= _sell_levels.max_price(); ++p) {
-      if(! _sell_levels[p].orders.empty()) {
-        return (void) (best_sell = p);
+    int32_t max_price = _buy_levels.max_price();
+
+    if (price >= max_price) {
+      return emit_event(CreateRejected(orderId));
+    }
+
+    PriceLevel& level = _buy_levels.price(price);
+    int32_t slot = level.orders.push_back({orderId, qty});
+
+    if(slot != -1) {
+      emit_event(CreateAccepted(orderId, slot));
+
+      if (_buy_top_price == -1 || price > _buy_top_price) {
+        _buy_top_price = price;
       }
+    } else {
+      emit_event(CreateRejected(orderId));
     }
+  }
+};
 
-    best_sell = -1;
+struct MatchingEngine 
+{
+  OrderBook _order_book;
+
+  MatchingEngine(int32_t center_price)
+    : _order_book(center_price)
+  {
   }
 
-  int32_t trade_at_price_level(int32_t orderId, int32_t qty, PriceLevel& level)
+  void emit_event(const Event& event)
+  {
+    std::cout << event << std::endl;
+  }
+
+  int32_t trade_at_price_level(int32_t orderId, int32_t price, int32_t qty, PriceLevel& level)
   {
     while(qty > 0 && ! level.orders.empty()) {
       Order& otherOrder = level.orders.front();
-      const int32_t tradeQty = std::min(qty, otherOrder.qty);
-
-      emit_event(Trade(level.price, tradeQty, orderId, otherOrder.id));
-
+      int32_t tradeQty = std::min(qty, otherOrder.qty);
+      
       qty -= tradeQty;
       otherOrder.qty -= tradeQty;
-
+      
+      emit_event(Trade(price, tradeQty, orderId, otherOrder.id));
+      
       if(otherOrder.qty == 0) {
+        level.orders.front().id = -1;
         level.orders.pop_front();
-      } else {
-        // order partially filled
       }
     }
 
@@ -188,13 +307,34 @@ struct OrderBook
 
   int32_t trade_sell(int32_t orderId, int32_t price, int32_t qty)
   {
-    if(best_buy < 0) {
+    int32_t from_price = _order_book._buy_top_price;
+    int32_t to_price = _order_book._buy_levels.min_price();
+
+    if (from_price == -1) {
       return qty;
     }
 
-    for(int32_t p = best_buy; qty > 0 && p >= price; --p) {
-      qty = trade_at_price_level(orderId, qty, _buy_levels[p]);
-      update_best_sell_after_trade(p);
+    int32_t from_index = _order_book._buy_levels.price_to_index(from_price);
+    int32_t to_index = _order_book._buy_levels.price_to_index(to_price);
+
+    while(qty != 0) {
+      if (from_price < price) {
+        break;
+      }
+
+      if (from_price < to_price) {
+        break;
+      }
+
+      PriceLevel& level = _order_book._buy_levels.index(from_index);
+      qty = trade_at_price_level(orderId, price, qty, level);
+
+      if (level.orders.empty()) {
+        _order_book._buy_top_price -= 1;
+      }
+
+      from_price -= 1;
+      from_index -= 1;
     }
 
     return qty;
@@ -202,129 +342,91 @@ struct OrderBook
 
   int32_t trade_buy(int32_t orderId, int32_t price, int32_t qty)
   {
-    if(best_sell < 0) {
+    int32_t from_price = _order_book._sell_top_price;
+    int32_t to_price = _order_book._sell_levels.max_price();
+
+    if (from_price == -1) {
       return qty;
     }
 
-    for(int32_t p = best_sell; qty > 0 && p <= price && p <= _sell_levels.max_price(); ++p) {
-      qty = trade_at_price_level(orderId, qty, _sell_levels[p]);
-      update_best_buy_after_trade(p);
+    int32_t from_index = _order_book._sell_levels.price_to_index(from_price);
+    int32_t to_index = _order_book._sell_levels.price_to_index(to_price);
+
+    while(qty != 0) {
+      if (from_price > price) {
+        break;
+      }
+
+      if (from_price > to_price) {
+        break;
+      }
+
+      PriceLevel& level = _order_book._sell_levels.index(from_index);
+      qty = trade_at_price_level(orderId, price, qty, level);
+
+      if (level.orders.empty()) {
+        _order_book._sell_top_price -= 1;
+      }
+
+      from_price += 1;
+      from_index += 1;
     }
 
     return qty;
   }
 
-  void insert_order(int32_t orderId, int32_t qty, PriceLevel& price_level)
+  void insert_sell_limit_level_order(int32_t orderId, int32_t price, int32_t qty)
   {
-    const int32_t slot = price_level.orders.push_back({orderId, qty});
-    emit_event(OrderAccepted(orderId, slot));
-  }
-
-  void insert_sell_order(int32_t orderId, int32_t price, int32_t qty)
-  {
-    insert_order(orderId, qty, _sell_levels[price]);
-
-    if(best_sell == -1 || price < best_sell) {
-      best_sell = price;
-    } else {
-      // no need to update best_sell
+    qty = trade_sell(orderId, price, qty);
+    
+    if (qty != 0) {
+      _order_book.insert_sell_order(orderId, price, qty);
     }
   }
 
-  void insert_buy_order(int32_t orderId, int32_t price, int32_t qty)
+  void insert_buy_limit_level_order(int32_t orderId, int32_t price, int32_t qty)
   {
-    insert_order(orderId, qty, _buy_levels[price]);
-
-    if(best_buy == -1 || price > best_buy) {
-      best_buy = price;
-    } else {
-      // no need to update best_buy
-    }
-  }
-
-  void process_sell_order(int32_t orderId, int32_t price, int32_t qty)
-  {
-    if(price != 0) {
-      qty = trade_sell(orderId, price, qty);
-
-      if(qty != 0) {
-        insert_sell_order(orderId, price, qty);
-      } else {
-        // order fully filled
-      }
-    } else {
-      if(best_buy == -1) {
-        emit_event(OrderRejected(orderId));
-      } else {
-        trade_sell(orderId, SELL_ANY_PRICE, qty);
-      }
-    }
-  }
-
-  void process_buy_order(int32_t orderId, int32_t price, int32_t qty)
-  {
-    if(price != 0) {
-      qty = trade_buy(orderId, price, qty);
-
-      if(qty != 0) {
-        insert_buy_order(orderId, price, qty);
-      } else {
-        // order fully filled
-      }
-    } else {
-      if(best_sell == -1) {
-        emit_event(OrderRejected(orderId));
-      } else {
-        trade_buy(orderId, BUY_ANY_PRICE, qty);
-      }
-    }
-  }
-
-  void insert_order(int32_t sellSide, int32_t orderId, int32_t price, int32_t qty)
-  {
-    if(sellSide == 1) {
-      process_sell_order(orderId, price, qty);
-    } else {
-      process_buy_order(orderId, price, qty);
-    }
-  }
-
-  void cancel_order(int32_t sellSide, int32_t id, int32_t slot, int32_t price)
-  {
-    PriceLevel& level = (sellSide == 1)
-                      ? _sell_levels[price]
-                      : _buy_levels[price];
-
-    assert(level.orders.at(slot).id == id);
-    level.orders.remove(slot);
-    emit_event(OrderCancelled(id));
-  }
-
-  void update_order(int32_t sellSide, int32_t id, int32_t slot, int32_t price, int32_t newQty)
-  {
-    PriceLevel& level = (sellSide == 1)
-                      ? _sell_levels[price]
-                      : _buy_levels[price];
-
-    assert(level.orders.at(slot).id == id);
-    level.orders.at(slot).qty = newQty;
-    emit_event(OrderUpdated(id));
-
-    if(sellSide == 1) {
-      trade_sell(id, price, newQty);
-    } else {
-      trade_buy(id, price, newQty);
+    qty = trade_buy(orderId, price, qty);
+    
+    if (qty != 0) {
+      _order_book.insert_buy_order(orderId, price, qty);
     }
   }
 };
 
+void test_1()
+{
+  MatchingEngine engine(100);
+
+  engine.insert_buy_limit_level_order(1, 100, 100);
+  engine.insert_sell_limit_level_order(2, 100, 100);
+}
+
+void test_2()
+{
+  MatchingEngine engine(100);
+
+  engine.insert_buy_limit_level_order(1, 100, 100);
+  engine.insert_sell_limit_level_order(2, 100, 80);
+  engine.insert_sell_limit_level_order(3, 100, 20);
+  engine.insert_sell_limit_level_order(4, 100, 20);
+  engine.insert_buy_limit_level_order(5, 100, 20);
+}
+
+void test_3()
+{
+  MatchingEngine engine(100);
+
+  engine.insert_buy_limit_level_order(1, 100, 100);
+  engine.insert_buy_limit_level_order(2, 101, 100);
+  engine.insert_buy_limit_level_order(3, 102, 100);
+
+  engine.insert_sell_limit_level_order(4, 100, 300);
+}
+
 int main()
 {
-  OrderBook book(10'000);
+  test_3();
 
-  const int32_t S = 1;
-  const int32_t B = 0;
-
-  book.insert_order(B, 1, 10'001, 100);
-  book.insert_order(S, 2, 10'000, 200);
+  return 0;
 }
