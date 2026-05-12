@@ -333,6 +333,9 @@ OneBucketPolicy: 195972µs
  AZBucketPolicy: 34203µs
 ```
   
+### object_pool.cpp  
+Implement a simple object pool. An object pool is a software design pattern that uses a set of initialized objects kept ready to use, rather than allocating and destroying them on demand. This can improve performance in situations where the cost of initializing a class instance is high, the rate of instantiation is high, and the number of instantiations in use at any one time is low.
+  
 ### output.cpp  
 Implement the output stream operator (`operator<<`) for basic STL containers such as `std::array`, `std::vector`, `std::list`...
   
