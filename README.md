@@ -348,6 +348,9 @@ Implement `partition` and `stable_partition` algorithms.
 ### qr.cpp  
 Implement a function to do a QR decomposition of a matrix. From [Wikipedia](https://en.wikipedia.org/wiki/QR_decomposition) QR decomposition is a decomposition of a matrix _A_ into a product _A_=_QR_ of an orthogonal matrix _Q_ and an upper triangular matrix _R_.  
   
+### radix_sort.cpp
+Implement a function to do a radix sort. Radix sort is a non-comparative integer sorting algorithm that sorts data with integer keys by grouping the keys by the individual digits which share the same significant position and value.
+
 ### reshuffle.cpp  
 Implement a function to reshuffle elements in a container. The function should take a container, and the `stddev` parameter to control the amount of randomness in the reshuffling.  
   
