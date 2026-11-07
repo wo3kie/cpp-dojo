@@ -8,6 +8,7 @@
  *      Lukasz Czerwinski (https://www.lukaszczerwinski.pl/)
  */
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
