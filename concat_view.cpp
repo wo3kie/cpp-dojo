@@ -7,6 +7,8 @@
  */
 
 #include <map>
+#include <ranges>
+#include <sstream>
 #include <vector>
 
 #include "./assert.hpp"
@@ -19,6 +21,7 @@ void test_basic_vector()
 
   {
     uniform_concat_view view1(a);
+    static_assert(std::ranges::forward_range<decltype(view1)>);
     const std::vector<int> actual1{view1.begin(), view1.end()};
     const std::vector<int> expected1{1, 2, 3};
     Assert(actual1 == expected1);
@@ -52,6 +55,24 @@ void test_basic_vector()
     const std::vector<int> expected2{1, 2, 3, 4, 5, 6};
     Assert(actual2 == expected2);
   }
+}
+
+void test_input_ranges()
+{
+  std::istringstream a("1 2");
+  std::istringstream b("3 4");
+  auto view = uniform_concat(std::ranges::istream_view<int>(a), std::ranges::istream_view<int>(b));
+
+  static_assert(std::ranges::input_range<decltype(view)>);
+  static_assert(! std::ranges::forward_range<decltype(view)>);
+
+  std::vector<int> actual;
+  for(int value: view) {
+    actual.push_back(value);
+  }
+
+  const std::vector<int> expected{1, 2, 3, 4};
+  Assert(actual == expected);
 }
 
 void test_basic_vectors()
@@ -89,6 +110,7 @@ void test_basic_map()
 int main()
 {
   test_basic_vector();
+  test_input_ranges();
   test_basic_vectors();
   test_basic_map();
 }
