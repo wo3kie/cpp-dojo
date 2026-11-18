@@ -8,7 +8,7 @@ https://github.com/wo3kie/cpp-dojo
 
 ## Requirements
 C++20  
-boost  
+CMake and Boost (iostreams and filesystem)
   
 ## How to build it?
 mkdir debug  
@@ -73,7 +73,7 @@ cxxDojo/assert.cpp:5 Assertion failed 1 == 2
 ```
   
 ### base64.cpp  
-Implement a program to do _base64_ encoding/decoding. From [Wikipedia](https://en.wikipedia.org/wiki/Base64) _base64_ is encoding scheme that transforms binary data into a sequence of printable characters, limited to a set of 64 unique characters.
+Implement a program to do _base64_ encoding/decoding. From [Wikipedia](https://en.wikipedia.org/wiki/Base64), _base64_ is an encoding scheme that transforms binary data into a sequence of printable characters, limited to a set of 64 unique characters.
   
 ```{r, engine='bash'}
 $ ./base64.encode "Hello World"
@@ -98,6 +98,9 @@ From [Wikipedia](https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform), th
 ### chunk_view.cpp  
 Implement a simple version of `std::chunk_view`. From [cppreference](https://en.cppreference.com/w/cpp/ranges/chunk_view.html) the `chunk_view` is a range adaptor that takes a view and produces a view of non-overlapping contiguous subranges (chunks) of a specified size. The last chunk may be smaller than the specified size if the underlying view's size is not a multiple of the chunk size.
   
+### compare.cpp  
+Implement examples for the three-way comparison operator (`<=>`).  
+  
 ### concat_view.cpp  
 Implement a simple version of `std::concat_view`. From [cppreference](https://en.cppreference.com/w/cpp/ranges/concat_view.html) the `concat_view` takes an arbitrary number of ranges as an argument list, and provides a view that starts at the first element of the first range, ends at the last element of the last range, with all range elements sequenced in between respectively in the order given in the arguments, effectively concatenating, or chaining together the argument ranges. 
   
@@ -117,7 +120,7 @@ assert(convertBase("2A", 16, 2) == "101010");
 ### crtp.cpp  
 Implement the CRTP pattern example.  
   
-From [Wikipedia](https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern) the Curiously Recurring Template Pattern is a C++ idiom to express static polymorphism. More formally is it known as F-bound polymorphism.
+From [Wikipedia](https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern), the Curiously Recurring Template Pattern is a C++ idiom to express static polymorphism. More formally, it is known as F-bound polymorphism.
   
 ### ctad.cpp  
 Implement some examples showing class template argument deduction (CTAD) usage.  
@@ -206,15 +209,15 @@ assert( !( 2 <in> std::vector< int >{ 1 } ) );
 Implement a function to compute the Jaccard Index for two given sets. From [Wikipedia](https://en.wikipedia.org/wiki/Jaccard_index) the Jaccard index is used for comparing the similarity and diversity of sample sets.
   
 ### join.cpp  
-Implement a function to join a collection of strings with a given separator. The function should also support an option to skip empty strings. Make a variadic template  and a range-based versions.
+Implement a function to join a collection of strings with a given separator. The function should also support an option to skip empty strings. Make variadic template and range-based versions.
       
 ### knuth_morris_pratt.cpp  
 Implement the Knuth-Morris-Pratt text searching algorithm.
 
-From [Wikipedia](https://en.wikipedia.org/wiki/Knuth%E2%80%93Morris%E2%80%93Pratt_algorithm), the Knuth-Morris-Pratt algorithm searches ofr occurences od a "word" W within a main "text string" S by employing the observation that when a mismatch occurs, the word itself embodies sufficient information to determine where the next match could begin, thus bypassing re-examination of previously matched characters.
+From [Wikipedia](https://en.wikipedia.org/wiki/Knuth%E2%80%93Morris%E2%80%93Pratt_algorithm), the Knuth-Morris-Pratt algorithm searches for occurrences of a "word" W within a main "text string" S by employing the observation that when a mismatch occurs, the word itself embodies sufficient information to determine where the next match could begin, thus bypassing re-examination of previously matched characters.
 
 ```
-$ ./kmp 5 3.14159265359
+$ ./debug/bin/knuth_morris_pratt 5 3.14159265359
 5 9 11
 ```
   
@@ -224,12 +227,12 @@ Implement the _Levenshtein distance_ function.
 From [Wikipedia](https://en.wikipedia.org/wiki/Levenshtein_distance), the Levenshtein distance is a string metric for measuring the difference between two sequences. Informally, the Levenshtein distance between two words is the minimum number of single-character edits (i.e. insertions, deletions or substitutions) required to change one word into the other.
   
 ### linear_regression.cpp  
-Implement a function to calcuate linear regression using least squares approach.
+Implement a function to calculate linear regression using the least squares approach.
 
 From [Wikipedia](https://en.wikipedia.org/wiki/Linear_regression) linear regression is an approach for modelling the relationship between a scalar dependent variable _Y_ and one or more explanatory variables (or independent variables) denoted _X_.
   
 ### literal.cpp  
-Implement used defined literal _bin_ to convert a string of zeros and ones "1010101" into a decimal integer value.
+Implement the user-defined literal _bin_ to convert a string of zeros and ones "1010101" into a decimal integer value.
 
 ```
 assert( 561 == "1000110001"_bin );
@@ -381,7 +384,7 @@ RingBufferMT<int, 1023>: 527ms
 ```
     
 ### rotate_matrix.cpp  
-Implement a program to rotate inplace matrix to right by 90 degrees
+Implement a program to rotate a matrix in place to the right by 90 degrees.
 
 ```{r, engine='bash'}
 1 2 3    7 4 1
@@ -393,7 +396,7 @@ Implement a program to rotate inplace matrix to right by 90 degrees
 Implement a function to rotate the contents of a container around a pivot element.  
   
 ```{r, engine='bash'}
-  rotate_left([1 2'3 4 5 6 7]) == [3 4 5 6 7 2 1]
+  rotate_left([1 2'3 4 5 6 7]) == [3 4 5 6 7 1 2]
   rotate_right([1 2'3 4 5 6 7]) == [6 7 1 2 3 4 5]
 ```
   
@@ -401,7 +404,7 @@ Implement a function to rotate the contents of a container around a pivot elemen
 Implement `std::set` and `std::unordered_set` utility functions like _union_, _difference_, _intersection_ and _symmetric difference_.  
   
 ### scope_exit.cpp  
-Implement a scope quard class.
+Implement a scope guard class.
 
 From [open-std](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2014/n4189.pdf), a *scope_exit* is a generic RAII wrapper class which ties zero or one resource to a clean-up/completion routine which is bound by scope, ensuring execution at scope exit.
 
@@ -416,16 +419,18 @@ From [open-std](http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2014/n4189.pd
 ```
     
 ### store.cpp  
-Implement `StoreIf`, a single‑value container that conditionally stores a new item based on a sequence of user‑provided predicates. Each predicate may be unary — evaluated only on the new value or binary — evaluated on the new value and the currently stored value (if present). This enables incremental selection of a “best” value according to arbitrary user‑defined policies (filters, ordering relations, scoring rules, etc.).
+Implement `Store`, a single-value container that conditionally stores a new item based on user-provided predicates and a comparison with the currently stored value (if present). This enables incremental selection of a “best” value according to arbitrary user-defined policies (filters, ordering relations, scoring rules, etc.).
   
 ```{r, engine='cpp'}
-  auto st = make_store_if<int>(notZero, isEven, greater);
-  assert((accU << 0) == false);
-  assert((accU << 2) == true);
-  assert((accU << 1) == false);
-  assert((accU << 6) == true);
-  assert((accU << 4) == false);
-  Assert(accU.value() == 6);
+  auto notZero = [](int value) { return value != 0; };
+  auto isEven = [](int value) { return value % 2 == 0; };
+  auto st = make_store<int>(std::greater<int>{}, notZero, isEven);
+  assert((st << 0) == false);
+  assert((st << 2) == true);
+  assert((st << 1) == false);
+  assert((st << 6) == true);
+  assert((st << 4) == false);
+  assert(st.value() == 6);
 ```
   
 ### task_executor.cpp  
@@ -435,7 +440,7 @@ Implement a simple task executor that can execute tasks in a separate thread ret
 Implement a simple fire and forget task worker that can execute a `void` procedure in a separate thread. The worker should support pushing tasks to a queue and stopping the worker thread gracefully. Consider using a single-producer single-consumer (SPSC) queue for task management to ensure thread safety and efficient communication between the producer and consumer threads.
   
 ### timer.cpp  
-Implement a function to measure an execution time of a some piece of code.
+Implement a function to measure the execution time of a piece of code.
 
 ```{r, engine='bash'}
 $ ./timer
@@ -474,10 +479,10 @@ Implement an example of the visitor design pattern.
 From [Wikipedia](https://en.wikipedia.org/wiki/Visitor_pattern) the visitor design pattern is a way of separating an algorithm from an object structure on which it operates.
   
 ### void_t.cpp  
-What is a `void_t` and how it can be useful?
+What is `void_t` and how can it be useful?
   
 ### zip_view.cpp  
-Implement a simple version of `std::zip_view`. From [cppreference](https://en.cppreference.com/w/cpp/ranges/zip_view.html) the `zip_view` is a range adaptor that takes one or more views, and produces a view whose *i*th element is a tuple-like value consisting of the *i*th elements of all views. All ranges have to be equal size.
+Implement a simple version of `std::zip_view`. From [cppreference](https://en.cppreference.com/w/cpp/ranges/zip_view.html), `zip_view` is a range adaptor that takes one or more views and produces a view whose *i*th element is a tuple-like value consisting of the *i*th elements of all views. The resulting range ends when the shortest input range ends.
   
 ```{r, engine='cpp'}
   // pseudocode
