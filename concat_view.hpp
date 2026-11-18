@@ -16,14 +16,10 @@
 #include <utility>
 
 template<std::ranges::view TView, std::size_t N /* CTAD Deducted */>
-struct uniform_concat_view final: std::ranges::view_interface<uniform_concat_view<TView, N>>
-{
-  struct sentinel
-  {
-  };
+struct uniform_concat_view final: std::ranges::view_interface<uniform_concat_view<TView, N>> {
+  struct sentinel {};
 
-  struct iterator
-  {
+  struct iterator {
     using base_iterator = std::ranges::iterator_t<TView>;
     using reference = std::ranges::range_reference_t<TView>;
     using value_type = std::ranges::range_value_t<TView>;
@@ -35,20 +31,18 @@ struct uniform_concat_view final: std::ranges::view_interface<uniform_concat_vie
 
     iterator(std::array<TView, N>* viewsPtr, std::size_t idx)
       : _viewsPtr(viewsPtr)
-      , _idx(idx)
+      , _idx(idx) //
     {
       if(_idx < N) {
         _skip_empty();
       }
     }
 
-    reference operator*() const
-    {
+    reference operator*() const {
       return **_it;
     }
 
-    iterator& operator++()
-    {
+    iterator& operator++() {
       ++(*_it);
 
       if(*_it == std::ranges::end((*_viewsPtr)[_idx])) {
@@ -87,19 +81,16 @@ struct uniform_concat_view final: std::ranges::view_interface<uniform_concat_vie
       return _idx == other._idx && _it == other._it;
     }
 
-    friend bool operator==(const iterator& it, sentinel)
-    {
+    friend bool operator==(const iterator& it, sentinel) {
       return it._idx == N;
     }
 
-    friend bool operator==(sentinel, const iterator& it)
-    {
+    friend bool operator==(sentinel, const iterator& it) {
       return it._idx == N;
     }
 
   private:
-    void _skip_empty()
-    {
+    void _skip_empty() {
       while(_idx < N) {
         _it.emplace(std::ranges::begin((*_viewsPtr)[_idx]));
 
@@ -129,17 +120,15 @@ public:
 
   template<typename... TViews>
   uniform_concat_view(TViews&&... views)
-    : _views{std::forward<TViews>(views)...}
+    : _views{std::forward<TViews>(views)...} //
   {
   }
 
-  iterator begin()
-  {
+  iterator begin() {
     return iterator(&_views, 0);
   }
 
-  auto end()
-  {
+  auto end() {
     if constexpr(std::ranges::common_range<TView>) {
       return iterator(&_views, N);
     } else {
@@ -154,20 +143,16 @@ private:
 template<typename TView, typename... TViews>
 uniform_concat_view(TView&&, TViews&&...) -> uniform_concat_view<std::views::all_t<TView>, 1 + sizeof...(TViews)>;
 
-struct uniform_concat_closure
-{ 
+struct uniform_concat_closure {
   template<std::ranges::viewable_range R>
-  friend auto operator|(R&& r, const uniform_concat_closure& self)
-  {
+  friend auto operator|(R&& r, const uniform_concat_closure& self) {
     return self(std::forward<R>(r));
   }
 };
 
-struct uniform_concat_fn
-{ 
+struct uniform_concat_fn {
   template<std::ranges::viewable_range... Rs>
-  auto operator()(Rs&&... rs) const
-  {
+  auto operator()(Rs&&... rs) const {
     return uniform_concat_view(std::views::all(std::forward<Rs>(rs))...);
   }
 };

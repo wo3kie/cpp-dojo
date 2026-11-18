@@ -49,7 +49,8 @@ struct filter_view: std::ranges::view_interface<filter_view<TView, TPred>> {
     iterator(filter_view* parent, base_iterator it, base_sentinel end)
       : _parent(parent)
       , _it(std::move(it))
-      , _end(std::move(end)) {
+      , _end(std::move(end)) //
+    {
       set();
     }
 

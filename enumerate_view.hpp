@@ -52,8 +52,8 @@ struct enumerate_view: public std::ranges::view_interface<enumerate_view<TView>>
     iterator() = default;
 
     iterator(base_iterator it, std::size_t idx)
-      : _it(std::move(it))
-      , _idx(idx) //
+      : _it{std::move(it)}
+      , _idx{idx} //
     {
     }
 
@@ -96,7 +96,8 @@ public:
   enumerate_view() = default;
 
   explicit enumerate_view(TView view)
-    : _view(std::move(view)) {
+    : _view{std::move(view)} //
+  {
   }
 
   iterator<false> begin() {

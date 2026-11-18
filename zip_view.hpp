@@ -18,7 +18,6 @@
 #include "./assert.hpp"
 #include "./tuple.hpp"
 
-
 template<std::ranges::view... TViews>
   requires(std::ranges::input_range<TViews> && ...)
 struct zip_view: std::ranges::view_interface<zip_view<TViews...>> {
@@ -31,7 +30,8 @@ struct zip_view: std::ranges::view_interface<zip_view<TViews...>> {
     sentinel() = default;
 
     explicit sentinel(base_sentinels ends)
-      : _ends(std::move(ends)) {
+      : _ends(std::move(ends)) //
+    {
     }
 
     const base_sentinels& base() const {
@@ -56,7 +56,8 @@ public:
     iterator() = default;
 
     explicit iterator(std::tuple<std::ranges::iterator_t<TViews>...> iterators)
-      : _iterators(std::move(iterators)) {
+      : _iterators(std::move(iterators)) //
+    {
     }
 
     reference operator*() const {
@@ -114,7 +115,8 @@ public:
 
 public:
   explicit zip_view(TViews... views)
-    : _views(std::move(views)...) {
+    : _views(std::move(views)...) //
+  {
   }
 
   iterator begin() {
