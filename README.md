@@ -98,6 +98,23 @@ From [Wikipedia](https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform), th
 ### chunk_view.cpp  
 Implement a simple version of `std::chunk_view`. From [cppreference](https://en.cppreference.com/w/cpp/ranges/chunk_view.html) the `chunk_view` is a range adaptor that takes a view and produces a view of non-overlapping contiguous subranges (chunks) of a specified size. The last chunk may be smaller than the specified size if the underlying view's size is not a multiple of the chunk size.
   
+### co_await.cpp
+
+Implement a minimal, traceable `co_await` example without an executor,
+thread pool, or additional coroutine library.
+
+The example connects three small pieces:
+
+- `Event` acts like a future value. It initially contains no result and may
+  remember a suspended coroutine. Another part of the program can provide the
+  result with `Event::set_value()`.
+- `Awaiter` implements the `co_await` protocol through `await_ready()`,
+  `await_suspend()`, and `await_resume()`. If the event is not ready, the
+  awaiter stores the coroutine handle in `Event`. If it is already ready, no
+  suspension is needed.
+- `Task` owns the coroutine handle and its `promise_type` configures the
+  coroutine to start immediately and remain suspended after completion.
+  
 ### compare.cpp  
 Implement examples for the three-way comparison operator (`<=>`).  
   
