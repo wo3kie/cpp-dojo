@@ -114,7 +114,7 @@ The example connects three small pieces:
   suspension is needed.
 - `Task` owns the coroutine handle and its `promise_type` configures the
   coroutine to start immediately and remain suspended after completion.
-  
+   
 ### co_yield.cpp
 
 Implement a minimal, traceable `co_yield` example: a hand-written lazy
@@ -128,6 +128,20 @@ Implement a minimal, traceable `co_yield` example: a hand-written lazy
   `co_yield x` is `co_await promise.yield_value(x)`.
 - `filter()` skips elements, so the number of yielded values depends on the
   data. The coroutine completes through `return_void()` and `final_suspend()`.
+  
+### co_return.cpp
+
+Implement a minimal, traceable `co_return` example: a lazy `Generator`, as in
+`co_yield.cpp`, and an `enumerate()` coroutine that produces `(index, value)`
+pairs of `{10, 20, 30}`.
+
+- Every element but the last one is passed with `co_yield`. The last one is
+  passed with `co_return`, so the coroutine is done right after producing it.
+- `promise_type::return_value()` stores the result of `co_return x`. The frame
+  stays alive after `final_suspend()`, so the last value can still be read.
+- A promise declares either `return_value()` or `return_void()`, never both,
+  so the coroutine must end with `co_return x` on every path. The input
+  therefore must not be empty.
   
 ### compare.cpp  
 Implement examples for the three-way comparison operator (`<=>`).  
