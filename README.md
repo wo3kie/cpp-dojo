@@ -115,6 +115,20 @@ The example connects three small pieces:
 - `Task` owns the coroutine handle and its `promise_type` configures the
   coroutine to start immediately and remain suspended after completion.
   
+### co_yield.cpp
+
+Implement a minimal, traceable `co_yield` example: a hand-written lazy
+`Generator` and a `filter()` coroutine that yields only the even elements of
+`{1, 2, 3}`.
+
+- `Generator` owns the coroutine handle and exposes `next()` and `value()`.
+  Its `promise_type` suspends before the body, so nothing runs until the first
+  `next()`.
+- `yield_value()` stores the value in the promise and suspends the coroutine.
+  `co_yield x` is `co_await promise.yield_value(x)`.
+- `filter()` skips elements, so the number of yielded values depends on the
+  data. The coroutine completes through `return_void()` and `final_suspend()`.
+  
 ### compare.cpp  
 Implement examples for the three-way comparison operator (`<=>`).  
   
