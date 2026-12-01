@@ -98,6 +98,27 @@ From [Wikipedia](https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform), th
 ### chunk_view.cpp  
 Implement a simple version of `std::chunk_view`. From [cppreference](https://en.cppreference.com/w/cpp/ranges/chunk_view.html) the `chunk_view` is a range adaptor that takes a view and produces a view of non-overlapping contiguous subranges (chunks) of a specified size. The last chunk may be smaller than the specified size if the underlying view's size is not a multiple of the chunk size.
   
+### co_asio.cpp
+
+Implement a minimal, traceable UDP server using `boost::asio` coroutines. The server is split into three steps, `receive()`, `process()` and `send()`, and
+handles exactly one datagram, converting it to upper case, and then exits. This is intentional, it makes the control flow finite and verifiable.
+
+- `co_spawn()` is the entry point into the coroutine world. It schedules
+  `serve()` on the `io_context`, nothing runs until `io.run()` is called.
+- `co_await` on `async_receive_from()` and `async_send_to()` suspends the
+  coroutine and returns control to `io.run()`. Asio resumes the coroutine
+  when the operation completes.
+- The `STEPS` assertions, as in `co_await.cpp`, show the order of execution
+  across `main`, `io.run()` and the coroutines.
+
+```{r, engine='bash'}
+$ ./bin/co_asio 9000
+UDP server listening on port 9000
+
+$ echo "hello" | nc -u -q1 127.0.0.1 9000
+HELLO
+```
+
 ### co_await.cpp
 
 Implement a minimal, traceable `co_await` example without an executor,
@@ -114,21 +135,7 @@ The example connects three small pieces:
   suspension is needed.
 - `Task` owns the coroutine handle and its `promise_type` configures the
   coroutine to start immediately and remain suspended after completion.
-   
-### co_yield.cpp
-
-Implement a minimal, traceable `co_yield` example: a hand-written lazy
-`Generator` and a `filter()` coroutine that yields only the even elements of
-`{1, 2, 3}`.
-
-- `Generator` owns the coroutine handle and exposes `next()` and `value()`.
-  Its `promise_type` suspends before the body, so nothing runs until the first
-  `next()`.
-- `yield_value()` stores the value in the promise and suspends the coroutine.
-  `co_yield x` is `co_await promise.yield_value(x)`.
-- `filter()` skips elements, so the number of yielded values depends on the
-  data. The coroutine completes through `return_void()` and `final_suspend()`.
-  
+     
 ### co_return.cpp
 
 Implement a minimal, traceable `co_return` example: a lazy `Generator`, as in
@@ -142,6 +149,20 @@ pairs of `{10, 20, 30}`.
 - A promise declares either `return_value()` or `return_void()`, never both,
   so the coroutine must end with `co_return x` on every path. The input
   therefore must not be empty.
+  
+### co_yield.cpp
+
+Implement a minimal, traceable `co_yield` example: a hand-written lazy
+`Generator` and a `filter()` coroutine that yields only the even elements of
+`{1, 2, 3}`.
+
+- `Generator` owns the coroutine handle and exposes `next()` and `value()`.
+  Its `promise_type` suspends before the body, so nothing runs until the first
+  `next()`.
+- `yield_value()` stores the value in the promise and suspends the coroutine.
+  `co_yield x` is `co_await promise.yield_value(x)`.
+- `filter()` skips elements, so the number of yielded values depends on the
+  data. The coroutine completes through `return_void()` and `final_suspend()`.
   
 ### compare.cpp  
 Implement examples for the three-way comparison operator (`<=>`).  
